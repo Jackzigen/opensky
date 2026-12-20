@@ -4,6 +4,7 @@ const {
   local,
   LocalCommands,
   normalizeShortcut,
+  tool,
   validate,
 } = require("../app/commands");
 const { chord } = require("../app/linux");
@@ -346,7 +347,9 @@ test("pointer actions use the current location and literals preserve punctuation
   });
   assert.equal(local("type Hello,   please?").text, "Hello,   please?");
   assert.equal(local("label Already\nDone!").text, "Already\nDone!");
-  assert.throws(() => validate([local("scroll down 3001")]), /Invalid scroll/);
+  assert.deepEqual(validate([local("scroll down 3001")]), [
+    { action: "scroll", dy: 3000 },
+  ]);
 });
 test("type preserves spaces after the first separator, including at the end", () => {
   assert.deepEqual(local("type Hello, "), { action: "type", text: "Hello, " });
@@ -526,4 +529,24 @@ test("open still rejects web addresses and anything unlisted", () => {
       /Unsupported app/,
       text,
     );
+});
+
+test("scroll clamps and truncates finite dy values and rejects non-finite or non-numeric values", () => {
+  for (const [dy, expected] of [
+    [5000, 3000],
+    [-5000, -3000],
+    [250.9, 250],
+    [-0.5, 0],
+  ]) {
+    assert.deepEqual(validate([{ action: "scroll", dy }]), [
+      { action: "scroll", dy: expected },
+    ]);
+  }
+  for (const dy of ["5000", NaN, Infinity]) {
+    assert.throws(() => validate([{ action: "scroll", dy }]), /Invalid scroll/);
+  }
+  assert.match(
+    tool.parameters.properties.steps.items.properties.dy.description,
+    /-3000 to 3000/,
+  );
 });

@@ -304,7 +304,8 @@ const tool = {
             },
             dy: {
               type: "integer",
-              description: "Scroll amount. Positive down.",
+              description:
+                "Scroll amount. Positive down. From -3000 to 3000; values are clamped into that range.",
             },
             seconds: {
               type: "number",
@@ -342,8 +343,14 @@ function validate(steps) {
       s.text = normalizeShortcut(s.text);
       if (!chordOnly.test(s.text)) throw Error("Unsupported shortcut");
     }
-    if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
-      throw Error("Invalid scroll amount");
+    if (a === "scroll") {
+      // Third-party models often emit 5000 to mean "scroll hard" or a fraction
+      // like 250.5. Drivers take a 32-bit integer anyway, so truncate and clamp
+      // finite values to the documented range instead of aborting the turn.
+      // Anything else (strings, NaN, Infinity) is not salvageable: keep throwing.
+      if (!Number.isFinite(s.dy)) throw Error("Invalid scroll amount");
+      s.dy = Math.trunc(Math.min(3000, Math.max(-3000, s.dy))) || 0;
+    }
     if (
       a === "record" &&
       (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
