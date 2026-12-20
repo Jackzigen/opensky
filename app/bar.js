@@ -629,7 +629,10 @@ sky.on("ui", async (name, data) => {
       refresh();
       break;
     case "listen":
+      // Carry on with a live session: the microphone is still open, only
+      // the bar sits paused after a takeover. Anything else starts voice.
       if (!voice) beginVoice(false, data);
+      else if (mode === "paused") show("listening");
       break;
     case "review":
       // The question has its own window, right on top of the bar.

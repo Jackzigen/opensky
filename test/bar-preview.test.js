@@ -577,3 +577,25 @@ test("the bar takes a new request after someone took over", async () => {
   assert.equal(heard.get("prompt").value, "h");
   assert.deepEqual(heard.sent, [["stop"]]);
 });
+
+test("Carry on resumes listening when the microphone is still on", async (t) => {
+  // The five-second audio deadline would otherwise fire during the test.
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { submit, ui, get } = loadBar({
+    invoke: async () => ({ rate: 24000, capture: false }),
+  });
+  // A voice request is live when the takeover lands before the first words.
+  await submit();
+  assert.equal(get("stop").hidden, false);
+  await ui("end", { kind: "paused", text: "Paused. You took over." });
+  assert.equal(get("carry").hidden, false);
+  assert.equal(get("wave").hidden, true);
+  // Carry on goes back to listening: the same session, the same microphone.
+  await ui("listen");
+  assert.equal(get("carry").hidden, true);
+  assert.equal(get("wave").hidden, false);
+  assert.equal(get("words").hidden, true);
+  // Already listening: nothing changes.
+  await ui("listen");
+  assert.equal(get("wave").hidden, false);
+});
