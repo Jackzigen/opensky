@@ -233,7 +233,7 @@ class ChatCompletions {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
           this.unfinished = null;
-          this.remember(text, message.content);
+          this.remember(text, message.content, message.reasoning_content);
           let answer = message.content;
           if (!dialogue && desktopAsText(answer)) {
             const hint =
@@ -341,11 +341,16 @@ class ChatCompletions {
       this.tr?.(text, values) ?? text.replace("{provider}", values.provider)
     );
   }
-  remember(text, answer) {
+  remember(text, answer, reasoning) {
+    // Thinking models expect earlier reasoning_content to be replayed while
+    // tools are offered, so keep it when the server sent one.
+    const thought = {};
+    if (typeof reasoning === "string" && reasoning.trim())
+      thought.reasoning_content = reasoning;
     this.history = [
       ...this.history,
       { role: "user", content: text || "Previous spoken request" },
-      { role: "assistant", content: answer },
+      { role: "assistant", content: answer, ...thought },
     ].slice(-8);
   }
   interrupt() {
